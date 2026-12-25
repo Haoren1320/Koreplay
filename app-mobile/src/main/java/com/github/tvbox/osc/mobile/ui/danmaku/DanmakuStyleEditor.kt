@@ -195,6 +195,10 @@ class DanmakuStyleState(private val onChanged: () -> Unit) {
         gradientDirection = DanmuStyle.GRADIENT_HORIZONTAL
         font = DanmuStyle.FONT_DEFAULT
         bold = false
+        showBottom = true
+        showTop = true
+        showScroll = true
+        showReverse = true
         strokeStyle = DanmuStyle.STROKE_OUTLINE
         onChanged()
     }

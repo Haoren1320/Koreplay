@@ -132,11 +132,13 @@ public class FrameDanmuController implements DanmuController {
         final Parser.CancelChecker cancel = () -> seq != loadSeq.get();
         executor.execute(() -> {
             FrameComments data;
+            int sourceCount = 0;
             try {
                 String content = Parser.loadSource(danmu, cancel);
                 if (cancel.isCancelled()) return;
                 Danmu parsed = Danmu.fromXml(content, 0, cancel::isCancelled);
                 if (cancel.isCancelled()) return;
+                sourceCount = parsed.getData().size();
                 data = FrameComments.build(parsed.getData(), cancel);
             } catch (Throwable th) {
                 LOG.e("echo-danmu(frame) parse error: " + th.getMessage());
@@ -144,11 +146,12 @@ public class FrameDanmuController implements DanmuController {
             }
             if (cancel.isCancelled()) return;
             final FrameComments result = data;
-            main.post(() -> onLoaded(seq, result));
+            final int resultSourceCount = sourceCount;
+            main.post(() -> onLoaded(seq, result, resultSourceCount));
         });
     }
 
-    private void onLoaded(int seq, FrameComments data) {
+    private void onLoaded(int seq, FrameComments data, int sourceCount) {
         if (seq != loadSeq.get()) return;
         lastDanmakuCount = data.size;
         LOG.i("echo-danmu(frame) parsed count: " + data.size);
@@ -156,7 +159,10 @@ public class FrameDanmuController implements DanmuController {
         loadCallback = null;
         if (data.size <= 0) {
             view.setVisibility(View.GONE);
-            if (callback != null) callback.onFailed();
+            if (callback != null) {
+                if (sourceCount > 0) callback.onLoaded(0);
+                else callback.onFailed();
+            }
             return;
         }
         if (!DanmuHelper.isOpen()) {

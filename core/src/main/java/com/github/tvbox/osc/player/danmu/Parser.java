@@ -342,9 +342,11 @@ public class Parser extends BaseDanmakuParser {
             String[] values = data.getParam().split(",", 5);
             if (values.length < 4) return null;
             int type = parseType(values[1]);
+            // 2、3 也是 B 站的滚动弹幕
+            if (type == 2 || type == 3) type = BaseDanmaku.TYPE_SCROLL_RL;
             if (type == BaseDanmaku.TYPE_FIX_BOTTOM && !DanmuHelper.isShowBottom()) return null;
             if (type == BaseDanmaku.TYPE_FIX_TOP && !DanmuHelper.isShowTop()) return null;
-            if ((type == BaseDanmaku.TYPE_SCROLL_RL || type == 2 || type == 3) && !DanmuHelper.isShowScroll()) return null;
+            if (type == BaseDanmaku.TYPE_SCROLL_RL && !DanmuHelper.isShowScroll()) return null;
             if (type == BaseDanmaku.TYPE_SCROLL_LR && !DanmuHelper.isShowReverse()) return null;
             BaseDanmaku item = mContext.mDanmakuFactory.createDanmaku(type, mContext);
             if (item == null) return null;
