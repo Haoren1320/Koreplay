@@ -242,6 +242,19 @@ internal sealed interface TmdbRoute {
     data class Season(val tvId: Int, val seasonNumber: Int, val tvName: String?) : TmdbRoute
 }
 
+internal fun shouldResolveFavoriteTmdb(
+    item: VodItem,
+    tmdbConfigured: Boolean,
+    integrationEnabled: Boolean,
+    sourceMatchEnabled: Boolean,
+    isPushSource: Boolean,
+): Boolean = tmdbConfigured &&
+    integrationEnabled &&
+    sourceMatchEnabled &&
+    !isPushSource &&
+    item.id.isNotBlank() &&
+    !item.id.contains("msearch:")
+
 internal suspend fun HistoryItem.inlineResumeRoute(item: VodItem): TmdbRoute.Detail? {
     if (!TmdbStore.inlinePlaybackActive || item.id.isBlank() || item.id.contains("msearch:")) return null
     if (historyApi != RoomDataManger.currentHistoryApi()) return null
@@ -635,14 +648,50 @@ fun MobileRoot() {
                 }
                 if (id.isNullOrBlank()) item else item.copy(id = id)
             } else item
-            val route = if (history != null && stillOnEntry()) history.inlineResumeRoute(fixed) else null
-            ensureActive()
-            if (stillOnEntry()) {
-                if (route == null) {
-                    openLibraryDetail(fixed, history?.let { HistoryResume(it.historyApi, it.vodInfo) })
+            if (history != null) {
+                val route = if (stillOnEntry()) history.inlineResumeRoute(fixed) else null
+                ensureActive()
+                if (stillOnEntry()) {
+                    if (route == null) {
+                        openLibraryDetail(fixed, HistoryResume(history.historyApi, history.vodInfo))
+                    } else {
+                        navForward = true
+                        tmdbStack = tmdbStack + route
+                    }
+                }
+            } else if (stillOnEntry()) {
+                val source = com.github.tvbox.osc.api.ApiConfig.get().getSource(fixed.sourceKey)
+                val isPushSource = source == null || source.isPush || source.key == "push_fallback"
+                val tmdbActive = shouldResolveFavoriteTmdb(
+                    item = fixed,
+                    tmdbConfigured = TmdbApi.isConfigured,
+                    integrationEnabled = TmdbStore.integrationEnabled,
+                    sourceMatchEnabled = TmdbStore.isSourceMatchEnabled(fixed.sourceKey),
+                    isPushSource = isPushSource,
+                )
+                if (!tmdbActive) {
+                    openLibraryDetail(fixed, null)
                 } else {
-                    navForward = true
-                    tmdbStack = tmdbStack + route
+                    tmdbPendingItem = fixed
+                    val action = try {
+                        tmdbMatchLoading = fixed.name
+                        TmdbNavigator.resolve(fixed.name, fixed.sourceKey, fixed.id)
+                    } finally {
+                        tmdbMatchLoading = null
+                    }
+                    ensureActive()
+                    if (stillOnEntry()) {
+                        val vodRef = TmdbVodRef(fixed.sourceKey, fixed.id, fixed.name, fixed.pic)
+                        when (action) {
+                            is TmdbNavAction.OpenVod -> openLibraryDetail(fixed, null)
+                            is TmdbNavAction.OpenTmdb -> {
+                                navForward = true
+                                tmdbStack = tmdbStack + TmdbRoute.Detail(action.tmdbId, action.isMovie, vodRef)
+                            }
+                            is TmdbNavAction.MatchFailed -> tmdbMatchFailed = action
+                            is TmdbNavAction.NetworkError -> tmdbNetworkError = action
+                        }
+                    }
                 }
             }
         }
@@ -835,7 +884,10 @@ fun MobileRoot() {
                         val vodRef = TmdbVodRef(item.sourceKey, item.id, item.name, item.pic)
                         when (val action = TmdbNavigator.resolve(item.name, item.sourceKey, item.id)) {
                             is TmdbNavAction.OpenVod -> openVodDetail(item)
-                            is TmdbNavAction.OpenTmdb -> openTmdbDetail(action.tmdbId, action.isMovie, vodRef)
+                            is TmdbNavAction.OpenTmdb -> {
+                                navForward = true
+                                tmdbStack = tmdbStack + TmdbRoute.Detail(action.tmdbId, action.isMovie, vodRef)
+                            }
                             is TmdbNavAction.MatchFailed -> tmdbMatchFailed = action
                             is TmdbNavAction.NetworkError -> tmdbNetworkError = action
                         }
@@ -1367,26 +1419,8 @@ fun MobileRoot() {
                         ),
                     )
                 }
-                if (openingItem != null || tmdbMatchLoading != null) {
+                if (openingItem != null) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
-                }
-                tmdbMatchLoading?.let { name ->
-                    if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-                        com.github.tvbox.osc.mobile.ui.modern.ModernMatchingHud(name)
-                        return@let
-                    }
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            "正在匹配影视信息…\n$name",
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color.Black.copy(alpha = 0.7f))
-                                .padding(horizontal = 22.dp, vertical = 16.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            fontSize = 14.sp,
-                        )
-                    }
                 }
                 }
                 } // LocalNavRailInset
@@ -1678,6 +1712,9 @@ fun MobileRoot() {
                     },
                     onOpenItem = { openLibraryItem(it) },
                 )
+                if (libraryRequest != null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
+                }
             }
 
             Page.History -> androidx.compose.runtime.key(activeApiUrl) {
@@ -1697,6 +1734,29 @@ fun MobileRoot() {
                 }
             }
         }
+            }
+        }
+
+        // TMDB 匹配进度条与 HUD 放在根层，首页、搜索、文件夹和收藏页共用
+        if (tmdbMatchLoading != null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
+        }
+        tmdbMatchLoading?.let { name ->
+            if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
+                com.github.tvbox.osc.mobile.ui.modern.ModernMatchingHud(name)
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "正在匹配影视信息…\n$name",
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.Black.copy(alpha = 0.7f))
+                            .padding(horizontal = 22.dp, vertical = 16.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        fontSize = 14.sp,
+                    )
+                }
             }
         }
 
