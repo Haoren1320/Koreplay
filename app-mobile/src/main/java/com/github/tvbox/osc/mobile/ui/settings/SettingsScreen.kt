@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ViewWeek
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +85,7 @@ fun SettingsScreen(
     onPlaybackSetting: () -> Unit = {},
     onAiSubtitleSetting: () -> Unit = {},
     onChangelog: () -> Unit = {},
+    onContributors: () -> Unit = {},
     onCacheCleared: () -> Unit = {},
     onCacheManage: () -> Unit = {},
     onLogSettings: () -> Unit = {},
@@ -265,6 +267,13 @@ fun SettingsScreen(
                 SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "更新日志",
                     value = "v${versionName(context)}",
                     onClick = onChangelog,
+                )
+                SettingsRow(
+                    icon = Icons.Rounded.Groups,
+                    iconColor = SettingsTint.Indigo,
+                    title = "开源贡献者",
+                    value = "${ContributorsRepository.cached().size} 位开发者",
+                    onClick = onContributors,
                 )
                 SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明", onClick = { showDisclaimer = true })
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于 Koreplay",
