@@ -47,4 +47,15 @@ class PanLinkCheckTest {
         assertEquals(PanLinkStatus.Invalid, PanLinkCheck.quarkStatus(41006))
         assertEquals(PanLinkStatus.Unknown, PanLinkCheck.quarkStatus(99999))
     }
+
+    @Test fun parsesPushPrefixAndTvboxDelimiters() {
+        val push = PanLinkCheck.parse("push://https://pan.quark.cn/s/abc123XYZ?pwd=7f3k|电影.mkv")
+        assertEquals(PanProvider.QUARK, push?.provider)
+        assertEquals("abc123XYZ", push?.shareId)
+        assertEquals("7f3k", push?.password)
+
+        val ali = PanLinkCheck.parse("1\$https://www.alipan.com/s/8stgXuDFsLy|4K原盘")
+        assertEquals(PanProvider.ALI, ali?.provider)
+        assertEquals("8stgXuDFsLy", ali?.shareId)
+    }
 }

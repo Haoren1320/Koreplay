@@ -59,7 +59,7 @@ object PanLinkCheck {
     fun parse(raw: String?): PanLink? {
         val s = raw?.trim().orEmpty()
         if (s.isEmpty()) return null
-        val url = Regex("""https?://[^\s"'<>]+""").find(s)?.value?.trimEnd(')', ']', '}', ',') ?: return null
+        val url = Regex("""https?://[^\s"'<>|$]+""").find(s)?.value?.trimEnd(')', ']', '}', ',') ?: return null
         val password = passwordOf(url)
         fun link(provider: PanProvider, id: String?) =
             id?.takeIf { it.isNotBlank() }?.let { PanLink(provider, url, it, password) }
@@ -109,21 +109,22 @@ object PanLinkCheck {
         val key = "${link.provider}:${link.shareId}:${link.password}"
         cache[key]?.takeIf { System.currentTimeMillis() - it.at < CACHE_TTL_MS }
             ?.let { return it.status }
-        // 同一链接多处展示时合并为一次请求
+        // 同一链接多处展示时合并为一次请求；缓存与 inFlight 清理绑在共享任务生命周期上，
+        // 避免某个 Composable 滑出取消 await 时提前移除 inFlight 导致重复请求或漏缓存。
         val deferred = inFlight.computeIfAbsent(key) {
             scope.async {
                 gate.withPermit {
                     runCatching { checkRemote(link) }.getOrDefault(PanLinkStatus.Unknown)
+                }.also { status ->
+                    if (status != PanLinkStatus.Unknown) {
+                        cache[key] = Cached(status, System.currentTimeMillis())
+                    }
                 }
+            }.also { job ->
+                job.invokeOnCompletion { inFlight.remove(key, job) }
             }
         }
-        val status = try {
-            deferred.await()
-        } finally {
-            inFlight.remove(key, deferred)
-        }
-        if (status != PanLinkStatus.Unknown) cache[key] = Cached(status, System.currentTimeMillis())
-        return status
+        return deferred.await()
     }
 
     private fun checkRemote(link: PanLink): PanLinkStatus = when (link.provider) {

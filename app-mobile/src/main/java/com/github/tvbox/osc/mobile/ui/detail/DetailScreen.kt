@@ -1194,7 +1194,7 @@ private fun IntroTab(
                                         if (modern) {
                                             ModernEpisodeCard(label, description, still, selected, playing, pick, url = episode.url)
                                         } else {
-                                            InlineRichEpisodeCell(label, description, still, selected, pick)
+                                            InlineRichEpisodeCell(label, description, still, selected, pick, url = episode.url)
                                         }
                                     } else if (modern) {
                                         ModernEpisodeCell(episode, index, label, selected, compact, playing, pick)
@@ -2438,7 +2438,7 @@ private fun EpisodeCell(
     // 长按看完整集名
     var fullName by remember { mutableStateOf<String?>(null) }
     fullName?.let { EpisodeNameOverlay("第 ${index + 1} 集", it) { fullName = null } }
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
             .height(if (compact) EpisodeCellHeight else 46.dp)
@@ -2462,8 +2462,10 @@ private fun EpisodeCell(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = { fullName = episode.name.ifBlank { "第${index + 1}集" } },
-            ),
-        contentAlignment = Alignment.Center,
+            )
+            .padding(horizontal = if (compact) 4.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
     ) {
         Text(
             text = label,
@@ -2473,8 +2475,10 @@ private fun EpisodeCell(
             lineHeight = 16.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+            textAlign = if (compact) TextAlign.Center else TextAlign.Start,
+            modifier = if (compact) Modifier else Modifier.weight(1f),
         )
+        if (!compact) PanLinkBadge(episode.url, Modifier.padding(start = 6.dp))
     }
 }
 
@@ -2666,6 +2670,7 @@ private fun InlineRichEpisodeCell(
     still: String,
     selected: Boolean,
     onClick: () -> Unit,
+    url: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
@@ -2716,6 +2721,7 @@ private fun InlineRichEpisodeCell(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (url.isNotBlank()) PanLinkBadge(url, Modifier.padding(top = 4.dp))
         }
     }
 }

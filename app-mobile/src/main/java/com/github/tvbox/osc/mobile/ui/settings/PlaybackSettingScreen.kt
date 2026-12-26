@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -157,6 +158,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     }
     val cellularHint = remember(resetKey) { Pref(PlaybackPrefs.cellularHint) { PlaybackPrefs.cellularHint = it } }
     val danmakuToast = remember(resetKey) { Pref(PlaybackPrefs.danmakuToast) { PlaybackPrefs.danmakuToast = it } }
+    val panLinkCheck = remember(resetKey) { Pref(PlaybackPrefs.panLinkCheck) { PlaybackPrefs.panLinkCheck = it } }
     val frameDanmaku = remember(resetKey) { Pref(DanmuHelper.useFrameEngine()) { DanmuHelper.setFrameEngine(it) } }
     val doubleTap = remember(resetKey) { Pref(PlaybackPrefs.doubleTap) { PlaybackPrefs.doubleTap = it } }
     val seekStep = remember(resetKey) { Pref(PlaybackPrefs.seekStep) { PlaybackPrefs.seekStep = it } }
@@ -435,6 +437,14 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 subtitle = "关闭后弹幕加载、搜索、自动匹配、连接等提示都不再弹出",
                 checked = danmakuToast.value,
                 onCheckedChange = danmakuToast::set,
+            )
+            SettingsSwitchRow(
+                title = "网盘链接有效性检测",
+                icon = Icons.Rounded.Link,
+                iconColor = SettingsTint.Teal,
+                subtitle = "在选集列表自动检测夸克、阿里、百度等网盘分享是否失效，关闭后不再主动请求",
+                checked = panLinkCheck.value,
+                onCheckedChange = panLinkCheck::set,
             )
             SettingsSwitchRow(
                 title = "逐帧弹幕引擎",

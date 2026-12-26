@@ -31,6 +31,7 @@ object PlaybackPrefs {
     private const val KEY_FULLSCREEN_ORIENTATION = "mobile_fullscreen_orientation"
     private const val KEY_CELLULAR_HINT = "mobile_cellular_hint"
     private const val KEY_DANMAKU_TOAST = "mobile_danmaku_toast"
+    private const val KEY_PAN_LINK_CHECK = "mobile_pan_link_check"
     private const val KEY_DOUBLE_TAP = "mobile_double_tap"
     private const val KEY_SEEK_STEP = "mobile_seek_step"
     private const val KEY_LONG_PRESS_SPEED = "mobile_long_press_speed"
@@ -210,6 +211,15 @@ object PlaybackPrefs {
         get() = Hawk.get(KEY_DANMAKU_TOAST, true)
         set(value) { Hawk.put(KEY_DANMAKU_TOAST, value) }
 
+    /** 选集列表自动检测网盘分享链接有效性；包一层 Compose 状态，开关后立即生效 */
+    private val panLinkCheckState = mutableStateOf(runCatching { Hawk.get(KEY_PAN_LINK_CHECK, true) }.getOrDefault(true))
+    var panLinkCheck: Boolean
+        get() = panLinkCheckState.value
+        set(value) {
+            panLinkCheckState.value = value
+            Hawk.put(KEY_PAN_LINK_CHECK, value)
+        }
+
     /** 0 播放/暂停，1 左右两侧快退快进、中间播放/暂停 */
     var doubleTap: Int
         get() = Hawk.get(KEY_DOUBLE_TAP, 0)
@@ -243,10 +253,11 @@ object PlaybackPrefs {
             KEY_NEXT_PRELOAD, KEY_NEXT_PRECACHE, KEY_NEXT_PRECACHE_WIFI_ONLY,
             KEY_NEXT_PRECACHE_LEVEL, KEY_NEXT_SEAMLESS,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
-            KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
+            KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_PAN_LINK_CHECK, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
+        panLinkCheckState.value = true
         controlStyle = STYLE_CLASSIC
         render = 1
         engine = 2
